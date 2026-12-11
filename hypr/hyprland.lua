@@ -168,8 +168,12 @@ hl.animation({ leaf = "zoomFactor",    enabled = true, speed = 7,    bezier = "q
 -- See https://wiki.hypr.land/configuring/core/rules/workspace-rules/
 -- hl.workspace_rule({ workspace = "r[3-6]",  monitor = "HDMI-A-1", default = true })
 -- hl.workspace_rule({ workspace = "r[7-10]", monitor = "DP-2",     default = true })
-hl.workspace_rule({ workspace = "r[1]", monitor = "HDMI-A-1", default = true })
-hl.workspace_rule({ workspace = "r[2]", monitor = "DP-2",     default = true })
+-- 1-5 on HDMI-A-1, 6-10 on DP-2: matches the quickshell workspace bars (quickshell/shell.qml).
+-- When DP-2 is unplugged, Hyprland puts 6-10 on HDMI-A-1 and that bar shows all ten.
+hl.workspace_rule({ workspace = "1",       monitor = "HDMI-A-1", default = true })
+hl.workspace_rule({ workspace = "r[2-5]",  monitor = "HDMI-A-1" })
+hl.workspace_rule({ workspace = "6",       monitor = "DP-2",     default = true })
+hl.workspace_rule({ workspace = "r[7-10]", monitor = "DP-2" })
 
 -- "Smart gaps" / "No gaps when only" -- uncomment all if you wish to use that.
 -- hl.workspace_rule({ workspace = "w[tv1]", gaps_out = 0, gaps_in = 0 })
