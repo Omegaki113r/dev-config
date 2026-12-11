@@ -31,17 +31,29 @@ EXCLUDES=(lazy-lock.json)
 
 usage() { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
-# Make $2 an exact copy of $1, keeping excluded names that already exist in $2
+is_excluded() {
+    local name
+    for name in "${EXCLUDES[@]}"; do [[ $1 == "$name" ]] && return 0; done
+    return 1
+}
+
+# Make $2 an exact copy of $1, keeping excluded names that already exist in $2.
+# Copies over the existing files first and only then deletes what the source
+# no longer has, so the destination is never half-empty (Quickshell reloads on
+# every change and fails if it catches files missing).
 mirror() {
-    local src=$1 dst=$2 name tar_excludes=() keep
+    local src=$1 dst=$2 entry rel
     mkdir -p "$dst"
-    for name in "${EXCLUDES[@]}"; do tar_excludes+=(--exclude="./$name"); done
-    # Empty the destination, apart from excluded names
-    find "$dst" -mindepth 1 -maxdepth 1 -print0 | while IFS= read -r -d '' keep; do
-        for name in "${EXCLUDES[@]}"; do [[ $(basename "$keep") == "$name" ]] && continue 2; done
-        rm -rf -- "$keep"
+    for entry in "$src"/* "$src"/.[!.]*; do
+        [[ -e $entry || -L $entry ]] || continue
+        is_excluded "$(basename "$entry")" && continue
+        cp -a -- "$entry" "$dst/"
     done
-    tar -C "$src" "${tar_excludes[@]}" -cf - . | tar -C "$dst" -xf -
+    (cd "$dst" && find . -mindepth 1 -depth -print0) | while IFS= read -r -d '' rel; do
+        rel=${rel#./}
+        is_excluded "${rel%%/*}" && continue
+        [[ -e $src/$rel || -L $src/$rel ]] || rm -rf -- "${dst:?}/$rel"
+    done
 }
 
 status_entry() {
