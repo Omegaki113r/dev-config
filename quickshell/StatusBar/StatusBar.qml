@@ -152,25 +152,27 @@ PanelWindow {
             }
             Separator {}
             // Default audio output. Icon shows the kind of output (or muted).
-            // Click: mute/unmute. Scroll: volume.
+            // Left click: volume slider popup. Right/middle click: mute. Scroll: volume.
             Pill {
                 id: audioPill
                 readonly property var audio: bar.audioSink?.audio ?? null
                 readonly property string sinkName: bar.audioSink?.name ?? ""
+                readonly property string icon: audio?.muted ? bar.icons.muted
+                    : sinkName.startsWith("bluez") ? bar.icons.bluetoothAudio
+                    : sinkName.includes("hdmi") ? bar.icons.hdmiAudio
+                    : bar.icons.jackAudio
 
                 interactive: audio !== null
-                onClicked: audio.muted = !audio.muted
+                onClicked: mouse => {
+                    if (mouse.button === Qt.LeftButton) volumePopup.visible = !volumePopup.visible
+                    else audio.muted = !audio.muted
+                }
                 onWheel: wheel => {
                     var step = wheel.angleDelta.y > 0 ? 0.05 : -0.05
                     audio.volume = Math.max(0, Math.min(1, audio.volume + step))
                 }
 
-                BarText {
-                    text: audioPill.audio?.muted ? bar.icons.muted
-                        : audioPill.sinkName.startsWith("bluez") ? bar.icons.bluetoothAudio
-                        : audioPill.sinkName.includes("hdmi") ? bar.icons.hdmiAudio
-                        : bar.icons.jackAudio
-                }
+                BarText { text: audioPill.icon }
                 BarText {
                     visible: audioPill.audio !== null
                     text: String(Math.round((audioPill.audio?.volume ?? 0) * 100)).padStart(3) + "%"
@@ -197,30 +199,66 @@ PanelWindow {
         }
     }
 
-    // Active window title, centred on the bar rather than between the left and
-    // right groups (which differ in width). It sizes to the text, never grows
-    // into either group, elides long titles and hides when nothing is focused.
+    // Active window: application name (gold) followed by the window title, e.g.
+    // "kitty  ~". Centred on the bar rather than between the left and right
+    // groups (which differ in width). It sizes to the text, never grows into
+    // either group, elides long titles and hides when nothing is focused.
     Pill {
         id: titlePill
-        readonly property string title: Hyprland.activeToplevel?.title ?? ""
+        readonly property var toplevel: Hyprland.activeToplevel
+        readonly property string appId: toplevel?.wayland?.appId ?? ""
+        // Display name from the app's .desktop file ("org.kde.dolphin" -> "Dolphin"),
+        // falling back to the raw app id. Reading applications.values starts the
+        // (async) scan of .desktop files and re-evaluates this when it finishes.
+        readonly property string appName: appId === "" ? ""
+            : DesktopEntries.applications.values.length >= 0
+              ? (DesktopEntries.heuristicLookup(appId)?.name || appId) : appId
+        readonly property string rawTitle: toplevel?.title ?? ""
+        // Skip the title when it only repeats the app name
+        readonly property string title: rawTitle.toLowerCase() === appName.toLowerCase() ? "" : rawTitle
         readonly property int sideWidth: Math.max(leftGroup.implicitWidth, rightGroup.implicitWidth) + 20
         readonly property int maxWidth: Math.max(0, bar.width - 2 * (sideWidth + 10))
+        readonly property int gap: appName !== "" && title !== "" ? spacing : 0
 
-        // Round the text width UP: the width is an int, and rounding down left
-        // the text a fraction of a pixel too narrow, so every title got elided.
-        // (implicitWidth is always the full, unelided title width.)
-        implicitWidth: Math.min(Math.ceil(titleText.implicitWidth) + 2 * padding, maxWidth)
+        // Round text widths UP: the width is an int, and rounding down left the
+        // text a fraction of a pixel too narrow, so every title got elided.
+        // (implicitWidth is always the full, unelided text width.)
+        implicitWidth: Math.min(Math.ceil(appText.implicitWidth) + gap
+                                + Math.ceil(titleText.implicitWidth) + 2 * padding, maxWidth)
         anchors.centerIn: parent
-        visible: title !== "" && maxWidth > 40
+        visible: (appName !== "" || title !== "") && maxWidth > 40
 
         BarText {
+            id: appText
+            visible: titlePill.appName !== ""
+            text: titlePill.appName
+            font.bold: true
+        }
+        BarText {
             id: titleText
-            Layout.preferredWidth: titlePill.width - 2 * titlePill.padding
+            visible: titlePill.title !== ""
+            // Whatever the app name leaves; only the title is elided
+            Layout.preferredWidth: Math.max(0, titlePill.width - 2 * titlePill.padding
+                                               - Math.ceil(appText.implicitWidth) - titlePill.gap)
             text: titlePill.title
             color: Theme.text
-            horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
         }
+    }
+
+    VolumePopup {
+        id: volumePopup
+        anchorItem: audioPill
+        sink: bar.audioSink
+        icon: audioPill.icon
+    }
+
+    // Close the popup when clicking anywhere outside it. The bar is included so
+    // a click on the audio pill toggles the popup instead of closing+reopening.
+    HyprlandFocusGrab {
+        windows: [volumePopup, bar]
+        active: volumePopup.visible
+        onCleared: volumePopup.visible = false
     }
 
     // ---- Stats: read /proc directly every 2 s (no shell processes) ----
