@@ -356,7 +356,10 @@ PanelWindow {
         readonly property int sideWidth: Math.max(leftGroup.implicitWidth, rightGroup.implicitWidth) + 20
         readonly property int maxWidth: Math.max(0, bar.width - 2 * (sideWidth + 10))
 
-        in_width: Math.min(titleText.implicitWidth + 30, maxWidth)
+        // Round the text width UP: in_width is an int, and rounding down left the
+        // text a fraction of a pixel too narrow, so every title got elided.
+        // (implicitWidth is always the full, unelided title width.)
+        in_width: Math.min(Math.ceil(titleText.implicitWidth) + 30, maxWidth)
         in_height: 30
         in_border_radius: 20
         anchors { centerIn: parent }
@@ -365,7 +368,8 @@ PanelWindow {
         Text {
             id: titleText
             text: titlePill.title
-            width: Math.min(implicitWidth, titlePill.width - 30)
+            width: titlePill.width - 30
+            horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
             anchors { centerIn: parent }
             color: "#FFFFFF"
