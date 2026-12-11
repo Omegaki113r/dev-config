@@ -17,6 +17,14 @@ PanelWindow {
     // shown on THIS monitor, not whichever monitor has focus.
     readonly property var monitor: Hyprland.monitorFor(in_screen)
 
+    // Workspaces above 10 only exist while a fullscreen app needs one (see
+    // FULLSCREEN WORKSPACES in hypr/hyprland.lua); list those on this monitor.
+    readonly property var extraIndices: Hyprland.workspaces.values
+        .filter(w => w.id > 10 && w.monitor === root.monitor)
+        .map(w => w.id)
+        .sort((a, b) => a - b)
+    readonly property var shownIndices: in_indices.concat(extraIndices)
+
     WlrLayershell.namespace: "workspace_bar_window"
     screen: in_screen
     anchors {
@@ -32,8 +40,9 @@ PanelWindow {
         spacing: 10
 
         Repeater {
-            model: root.in_indices
+            model: root.shownIndices
 
+            // Workspace 1 ("home", tiling) shows a house; the others their number.
             // Gold: shown on this monitor. Light: has windows. Grey: empty.
             // Click to switch to it.
             Pill {
@@ -51,7 +60,7 @@ PanelWindow {
                 onClicked: Hyprland.dispatch("hl.dsp.focus({ workspace = " + modelData + " })")
 
                 BarText {
-                    text: button.modelData
+                    text: button.modelData === 1 ? Theme.icons.home : button.modelData
                     color: button.isActive ? Theme.accent
                         : button.hasWindows ? Theme.text
                         : Theme.muted

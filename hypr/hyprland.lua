@@ -175,6 +175,52 @@ hl.workspace_rule({ workspace = "r[2-5]",  monitor = "HDMI-A-1" })
 hl.workspace_rule({ workspace = "6",       monitor = "DP-2",     default = true })
 hl.workspace_rule({ workspace = "r[7-10]", monitor = "DP-2" })
 
+
+-------------------------------
+---- FULLSCREEN WORKSPACES ----
+-------------------------------
+
+-- Workspace 1 is "home" and tiles normally. Every fullscreen app gets a
+-- workspace of its own from 2 upwards:
+--  - going fullscreen on home moves the window to the first empty workspace
+--    (2, 3, ... 10, then 11, 12, ... as needed) and the view follows it
+--  - leaving fullscreen on workspace 2+ sends the window back home
+-- Only real fullscreen (F11, fullscreen video) counts, not "maximized".
+-- The quickshell workspace bar shows home as a house and lists 11+ when they exist.
+local HOME_WORKSPACE = 1
+local FULLSCREEN = 2            -- window.fullscreen: 0 = none, 1 = maximized, 2 = fullscreen
+local pendingChecks = {}        -- address -> timer (kept referenced until it fires)
+
+local function first_free_workspace()
+    local used = {}
+    for _, ws in ipairs(hl.get_workspaces()) do
+        if ws.id and ws.windows > 0 then used[ws.id] = true end
+    end
+    local id = HOME_WORKSPACE + 1
+    while used[id] do id = id + 1 end
+    return id
+end
+
+local function place_window(address)
+    pendingChecks[address] = nil
+    local window = hl.get_window("address:" .. address)
+    if not window or not window.workspace or window.workspace.special then return end
+    local ws = window.workspace.id
+    if window.fullscreen == FULLSCREEN and ws == HOME_WORKSPACE then
+        hl.dispatch(hl.dsp.window.move({ workspace = first_free_workspace(), window = "address:" .. address }))
+    elseif window.fullscreen == 0 and ws > HOME_WORKSPACE then
+        hl.dispatch(hl.dsp.window.move({ workspace = HOME_WORKSPACE, window = "address:" .. address }))
+    end
+end
+
+hl.on("window.fullscreen", function(window)
+    if not window then return end
+    local address = window.address
+    -- Decide a moment later: moving a fullscreen window between workspaces
+    -- briefly reports it as not fullscreen, which must not send it home.
+    pendingChecks[address] = hl.timer(function() place_window(address) end, { timeout = 150, type = "oneshot" })
+end)
+
 -- "Smart gaps" / "No gaps when only" -- uncomment all if you wish to use that.
 -- hl.workspace_rule({ workspace = "w[tv1]", gaps_out = 0, gaps_in = 0 })
 -- hl.workspace_rule({ workspace = "f[1]",   gaps_out = 0, gaps_in = 0 })

@@ -59,5 +59,6 @@ Singleton {
         previous: "\u{F04AE}",                  // md-skip_previous
         check: "\u{F012C}",                     // md-check
         app: "\u{F08C6}",                       // md-application
+        home: "\u{F02DC}",                      // md-home
     })
 }
