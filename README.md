@@ -1,16 +1,62 @@
+# dev-config
+
+My Arch Linux + Hyprland setup: configs, wallpapers and setup notes.
+
 ## Table of Contents
+- [Repository layout](#repository-layout)
+- [Deploying the configs](#deploying-the-configs)
+- [Desktop shortcuts](#desktop-shortcuts)
 - [Prerequisites](#prerequisites)
 - [Setup](#setup)
-- [Authenticate with github](#authenticate-with-github)
-- [Installing JetBrainsMono NerdFont](#installing-jetbrainsmono-nerdfont)
-- [Configuring Shared Directory](#configuring-shared-directory)
+- [Authenticate with GitHub](#authenticate-with-github)
+- [Installing JetBrainsMono Nerd Font](#installing-jetbrainsmono-nerd-font)
+- [Tmux](#tmux)
+- [Configuring Shared Directory (VMware only)](#configuring-shared-directory-vmware-only)
 - [Colors](#colors)
 - [Audio](#audio)
+- [Wi-Fi hotspot](#wi-fi-hotspot)
 ---
+# Repository layout
+| Path | Goes to | What |
+| --- | --- | --- |
+| `hypr/` | `~/.config/hypr` | Hyprland (`hyprland.lua`, Hyprland >= 0.57) and hyprpaper |
+| `quickshell/` | `~/.config/quickshell` | Status bar and workspace bar |
+| `nvim/` | `~/.config/nvim` | Neovim (lazy.nvim, Telescope, clangd) |
+| `kitty/` | `~/.config/kitty` | Kitty terminal |
+| `foot/` | `~/.config/foot` | Foot terminal (alternative to Kitty) |
+| `tmux/` | `~/.config/tmux` | Tmux |
+| `Wallpapers/` | `~/Pictures/Wallpapers` | Wallpapers used by hyprpaper |
+| `scripts/` | | `sync_configs.sh`, `create_hotspot.sh` |
+| `notes/` | | Notes (Vim keys, local LLM in Neovim) |
+
+# Deploying the configs
+`scripts/sync_configs.sh` copies every folder above between the repo and this machine:
+```bash
+scripts/sync_configs.sh status            # what differs between repo and machine
+scripts/sync_configs.sh push              # repo -> machine (backs up what it replaces)
+scripts/sync_configs.sh pull              # machine -> repo (then review with git diff)
+scripts/sync_configs.sh push quickshell   # only some folders
+```
+- Both directions make the destination an exact copy, so files only in the destination are removed.
+- `push` saves the replaced folders under `~/.local/state/dev-config/backups/<date>/`.
+- `nvim/lazy-lock.json` is machine-specific and is never copied.
+- Quickshell reloads by itself; for Hyprland run `hyprctl reload`.
+
+# Desktop shortcuts
+`ALT` is the main modifier.
+| Keys / action | Does |
+| --- | --- |
+| `ALT + SHIFT + F` | Focus mode: hide both bars (press again to bring them back) |
+| `ALT + T` / `ALT + E` / `ALT + SPACE` | Terminal (Kitty) / file manager (Dolphin) / app launcher (Rofi) |
+| `ALT + 1..0`, `ALT + SHIFT + 1..0` | Go to workspace / move window to workspace |
+| Click a workspace in the bottom bar | Go to that workspace |
+| Click the audio icon | Volume slider (right click: mute, scroll: volume) |
+| Click the network icon | `nmtui` (network settings) |
+
 # Prerequisites
 - Minimal setup of Linux
 # Setup
-- Update/Upgrate OS
+- Update/Upgrade OS
 ```bash
 sudo pacman -Syu
 ```
@@ -27,37 +73,41 @@ sudo pacman -S hyprland
 ```bash
 sudo pacman -S hyprpaper
 ```
-- Notification Daemon
+- Notification Daemon (started automatically over D-Bus when a notification arrives)
 ```bash
 sudo pacman -S swaync
 ```
 - Application Launcher
 ```bash
-sudo pacman -S wofi
+sudo pacman -S rofi
 ```
 - File Manager
 ```bash
 sudo pacman -S dolphin
 ```
-- Terminul Multiplexer
+- Terminal Multiplexer
 ```bash
 sudo pacman -S tmux
 ```
 - Text Editor
 ```bash
-sudo pacmand -S neovim
+sudo pacman -S neovim
+```
+- C/C++ language server (used by Neovim)
+```bash
+sudo pacman -S clang
 ```
 - Git
-```bash 
+```bash
 sudo pacman -S git
 ```
 - AUR Helper
 [Jguer/yay](https://github.com/Jguer/yay)
 ```bash
-    sudo pacman -S needed git base-devel
-    git clone https://aur.archlinux.org/yay.git
-    cd yay
-    makepkg -si
+sudo pacman -S --needed git base-devel
+git clone https://aur.archlinux.org/yay.git
+cd yay
+makepkg -si
 ```
 - Web Browser
     * LibreWolf
@@ -72,10 +122,9 @@ sudo pacman -S openssh
 ```bash
 sudo pacman -S wget
 ```
-- Compression & Uncompression
+- Compression & Decompression
 ```bash
-sudo pacman -S zip
-sudo pacman -S unzip
+sudo pacman -S zip unzip
 ```
 - CMake
 ```bash
@@ -97,12 +146,12 @@ sudo pacman -S less
 ```bash
 sudo pacman -S pavucontrol
 ```
-- Primora
+- Primora <!-- TODO: add how to install -->
 - Vulkan
 ```bash
 sudo pacman -S vulkan-devel
 ```
-> since my GPU is as of 2026-03-31 is AMD Radeon
+> My GPU (as of 2026-03-31) is an AMD Radeon:
 ```bash
 sudo pacman -S vulkan-radeon
 ```
@@ -114,7 +163,7 @@ sudo pacman -S gdb
 ```bash
 sudo pacman -S valgrind
 ```
-# Authenticate with github
+# Authenticate with GitHub
 - Generate SSH key
 ```bash
 ssh-keygen -t ed25519 -C <EMAIL ADDRESS>
@@ -124,7 +173,7 @@ ssh-keygen -t ed25519 -C <EMAIL ADDRESS>
 eval "$(ssh-agent -s)"
 ssh-add ~/.ssh/id_ed25519
 ```
-- Copy generated SSH key to clipboard and add the key to github
+- Copy generated SSH key to clipboard and add the key to GitHub
 - Testing SSH connection
 ```bash
 ssh -T git@github.com
@@ -143,7 +192,7 @@ git config --global user.email <GITHUB EMAIL>
     ```bash
     git remote set-url origin git@github.com:<USERNAME>/<REPOSITORY>.git
     ```
-- If passphrase added during ssh-keygen and needs to automate the submitting passphrase
+- If a passphrase was added during ssh-keygen and it should be submitted automatically
     * Create a config file
     ```bash
     touch ~/.ssh/config
@@ -154,21 +203,23 @@ git config --global user.email <GITHUB EMAIL>
         AddKeysToAgent yes
         IdentityFile ~/.ssh/id_ed25519
     ```
-# Installing JetBrainsMono NerdFont
-- Create Directory for font
+# Installing JetBrainsMono Nerd Font
+Easiest: `sudo pacman -S ttf-jetbrains-mono-nerd`. Or by hand:
+- Create a directory for the font and go into it
 ```bash
-mkdir -p /usr/share/fonts/JetBrainsMono
+sudo mkdir -p /usr/share/fonts/JetBrainsMono
+cd /usr/share/fonts/JetBrainsMono
 ```
 - Download JetBrainsMono font
 ```bash
-wget https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBrainsMono.zip
+sudo wget https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBrainsMono.zip
 ```
 - Unzip & Remove
 ```bash
-unzip JetBrainsMono.zip
-rm JetBrainsMono.zip
+sudo unzip JetBrainsMono.zip
+sudo rm JetBrainsMono.zip
 ```
-- Rebuilt & Cache font
+- Rebuild the font cache
 ```bash
 fc-cache -fv
 ```
@@ -176,8 +227,15 @@ fc-cache -fv
 ```bash
 fc-list | grep -i JetBrainsMono
 ```
-# Configuring Shared Directory
-- Install OpenVM Tools
+# Tmux
+- The config is `tmux/tmux.conf`, deployed to `~/.config/tmux/tmux.conf`
+- Install the plugin manager ([TPM](https://github.com/tmux-plugins/tpm)), then press `prefix + I` inside tmux to install the plugins
+```bash
+git clone https://github.com/tmux-plugins/tpm ~/.tmux/plugins/tpm
+```
+# Configuring Shared Directory (VMware only)
+Only needed when running as a VMware guest.
+- Install Open VM Tools
 ```bash
 sudo pacman -S open-vm-tools
 ```
@@ -199,40 +257,33 @@ vmware-hgfsclient
 vmhgfs-fuse -o allow_other -o auto_unmount .host:/<Shared Directory Name> /mnt/hgfs
 ```
 # Colors
-[GruvBox](https://www.figma.com/community/file/840895380520234275/gruvbox-syntax-highlighting)
-- Dark
-    * bg
-    * red
-    * green
-    * yellow
-    * blue
-    * purple
-    * aqua
-    * gray
-    * gray
-    * red
-    * green
-    * yellow
-    * blue
-    * purple
-    * aqua
-    * fg
-    * bg0_h
-    * bg0
-    * bg1
-    * bg2
-    * bg3
-    * bg4
-    * gray
-    * orange
-    * bg0_s
-    * fg4
-    * fg3
-    * fg2
-    * fg1
-    * fg0
-    * orange
-- Light
+[Gruvbox](https://github.com/morhetz/gruvbox) ([Figma](https://www.figma.com/community/file/840895380520234275/gruvbox-syntax-highlighting)).
+The bars use these through `quickshell/Theme/Theme.qml`.
+
+| Name | Dark | Light |
+| --- | --- | --- |
+| bg / bg0 | `#282828` | `#fbf1c7` |
+| bg0_h | `#1d2021` | `#f9f5d7` |
+| bg0_s | `#32302f` | `#f2e5bc` |
+| bg1 | `#3c3836` | `#ebdbb2` |
+| bg2 | `#504945` | `#d5c4a1` |
+| bg3 | `#665c54` | `#bdae93` |
+| bg4 | `#7c6f64` | `#a89984` |
+| fg / fg1 | `#ebdbb2` | `#3c3836` |
+| fg0 | `#fbf1c7` | `#282828` |
+| fg2 | `#d5c4a1` | `#504945` |
+| fg3 | `#bdae93` | `#665c54` |
+| fg4 | `#a89984` | `#7c6f64` |
+| gray | `#928374` | `#928374` |
+| red | `#cc241d` / `#fb4934` | `#cc241d` / `#9d0006` |
+| green | `#98971a` / `#b8bb26` | `#98971a` / `#79740e` |
+| yellow | `#d79921` / `#fabd2f` | `#d79921` / `#b57614` |
+| blue | `#458588` / `#83a598` | `#458588` / `#076678` |
+| purple | `#b16286` / `#d3869b` | `#b16286` / `#8f3f71` |
+| aqua | `#689d6a` / `#8ec07c` | `#689d6a` / `#427b58` |
+| orange | `#d65d0e` / `#fe8019` | `#d65d0e` / `#af3a03` |
+
+Where there are two values, the first is the normal color and the second the bright one.
 # Audio
 - Listing all available audio devices
 ```bash
@@ -242,5 +293,8 @@ pactl list short sinks
 ```bash
 pactl set-default-sink <OUTPUT DEVICE GOES HERE>
 ```
-
-git clone https://github.com/tmux-plugins/tpm ~/.tmux/plugins/tpm
+# Wi-Fi hotspot
+Creates (first run only) and starts a hotspot with NetworkManager. It asks for the password, which NetworkManager stores; nothing secret is kept in this repo.
+```bash
+scripts/create_hotspot.sh [ssid] [wifi-interface]
+```
