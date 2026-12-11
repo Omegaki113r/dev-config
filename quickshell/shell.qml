@@ -5,6 +5,7 @@ import Quickshell.Io
 
 import Quickshell.Hyprland
 
+import "Services"
 import "StatusBar"
 import "Workspaces"
 
@@ -21,6 +22,19 @@ ShellRoot {
     // windows also take over the space the bars reserved). Toggled from
     // Hyprland with ALT+SHIFT+F, which runs `qs ipc call focus toggle`.
     property bool focusMode: false
+
+    // Focus mode also turns on Do Not Disturb, and turns it off again afterwards
+    // unless it was already on before.
+    property bool dndSetByFocus: false
+    onFocusModeChanged: {
+        if (focusMode && !SwayNC.dnd) {
+            SwayNC.setDnd(true)
+            dndSetByFocus = true
+        } else if (!focusMode && dndSetByFocus) {
+            SwayNC.setDnd(false)
+            dndSetByFocus = false
+        }
+    }
 
     IpcHandler {
         target: "focus"

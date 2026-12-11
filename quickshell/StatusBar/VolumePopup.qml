@@ -2,106 +2,149 @@ import QtQuick
 import QtQuick.Layouts
 
 import Quickshell
+import Quickshell.Services.Pipewire
 
 import "../Components"
 import "../Theme"
 
-// Drop-down under the audio pill: output device name, mute button, volume
-// slider and percentage. Stays open while the pointer is over the pill or the
-// popup (or a drag is in progress) and closes shortly after it leaves.
-// (No click-outside focus grab: with one, the first press inside the popup
-// counted as "outside" and closed it, so the slider could not be dragged.)
-PopupWindow {
-    id: popup
+// Drop-down under the audio pill:
+//  - output devices (pick where sound goes; shown when there is more than one)
+//  - volume of the current output, with mute
+//  - microphone volume, with mute (shown when there is a microphone)
+//  - per-application volume (shown while apps are playing)
+BarPopup {
+    id: root
 
-    required property Item anchorItem
-    required property var sink          // PwNode (default audio sink), may be null
-    required property string icon       // current output icon from the bar
-    property bool anchorHovered: false   // pointer is over the audio pill
-    readonly property var audio: sink?.audio ?? null
+    required property string icon            // current output icon from the bar
 
-    anchor.item: anchorItem
-    anchor.edges: Edges.Bottom           // hang from the pill's bottom centre...
-    anchor.gravity: Edges.Bottom         // ...and open downwards, centred
-    color: "transparent"
+    readonly property var sink: Pipewire.defaultAudioSink
+    readonly property var source: Pipewire.defaultAudioSource
+    readonly property var outputs: Pipewire.nodes.values.filter(n => n.audio && n.isSink && !n.isStream)
+    // Apps playing audio. (Filter on the node type: details like media.class
+    // are only filled in once a node is tracked.)
+    readonly property var appStreams: Pipewire.nodes.values.filter(n => n.type === PwNodeType.AudioOutStream)
+    property int drags: 0                     // sliders being dragged right now
 
-    readonly property int gap: 8         // space between the bar and the card
-    implicitWidth: 280
-    implicitHeight: card.implicitHeight + gap
+    keepOpen: drags > 0
+    cardWidth: 300
 
-    onVisibleChanged: if (visible) openAnimation.restart()
+    // Bind the nodes shown here so their volume/mute can be read and changed
+    PwObjectTracker { objects: root.outputs.concat(root.appStreams, root.source ? [root.source] : []) }
 
-    Timer {
-        interval: 700
-        running: popup.visible && !hover.hovered && !popup.anchorHovered && !slider.pressed
-        onTriggered: popup.visible = false
+    component Header: BarText {
+        color: Theme.muted
+        font.pixelSize: Theme.smallFontSize
     }
 
-    ParallelAnimation {
-        id: openAnimation
-        NumberAnimation { target: card; property: "opacity"; from: 0; to: 1; duration: 140 }
-        NumberAnimation { target: card; property: "y"; from: 0; to: popup.gap; duration: 180; easing.type: Easing.OutCubic }
+    // One "icon  slider  42%" row; clicking the icon mutes
+    component VolumeRow: RowLayout {
+        id: row
+        property var audio: null
+        property string icon: ""
+        spacing: 10
+
+        BarText {
+            text: row.icon
+            font.pixelSize: Theme.fontSize + 4
+            Layout.preferredWidth: 22
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: if (row.audio) row.audio.muted = !row.audio.muted
+            }
+        }
+        BarSlider {
+            Layout.fillWidth: true
+            value: row.audio?.volume ?? 0
+            dimmed: row.audio?.muted ?? false
+            onPressedChanged: root.drags += pressed ? 1 : -1
+            onMoved: v => {
+                if (!row.audio) return
+                row.audio.volume = v
+                if (v > 0 && row.audio.muted) row.audio.muted = false
+            }
+        }
+        BarText {
+            text: String(Math.round((row.audio?.volume ?? 0) * 100)).padStart(3) + "%"
+            color: Theme.text
+        }
     }
 
-    // Whole popup area, including the gap under the bar, counts as "inside"
-    HoverHandler { id: hover }
-
-    Rectangle {
-        id: card
-        y: popup.gap
-        width: parent.width
-        implicitHeight: content.implicitHeight + 24
-        radius: 15
-        color: Theme.surface
-        border.width: 1
-        border.color: Theme.border
-
-        ColumnLayout {
-            id: content
-            anchors {
-                fill: parent
-                margins: 12
-            }
-            spacing: 8
-
-            // Output device
-            BarText {
-                Layout.fillWidth: true
-                text: popup.sink?.description || popup.sink?.nickname || popup.sink?.name || "No audio output"
-                color: Theme.muted
-                elide: Text.ElideRight
-            }
+    // ---- Output devices ----
+    Header {
+        Layout.fillWidth: true
+        text: root.outputs.length > 1 ? "Output" : (root.sink?.description || "No audio output")
+        elide: Text.ElideRight
+    }
+    Repeater {
+        model: root.outputs.length > 1 ? root.outputs : []
+        Item {
+            id: outputRow
+            required property var modelData
+            readonly property bool current: modelData === root.sink
+            Layout.fillWidth: true
+            implicitHeight: outputLine.implicitHeight
 
             RowLayout {
-                spacing: 10
-
-                // Mute toggle
+                id: outputLine
+                anchors.fill: parent
+                spacing: 8
                 BarText {
-                    text: popup.icon
-                    font.pixelSize: Theme.fontSize + 4
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: if (popup.audio) popup.audio.muted = !popup.audio.muted
-                    }
+                    text: outputRow.current ? Theme.icons.check : ""
+                    Layout.preferredWidth: 14
                 }
-
-                BarSlider {
-                    id: slider
+                BarText {
                     Layout.fillWidth: true
-                    value: popup.audio?.volume ?? 0
-                    dimmed: popup.audio?.muted ?? false
-                    onMoved: v => {
-                        if (!popup.audio) return
-                        popup.audio.volume = v
-                        if (v > 0 && popup.audio.muted) popup.audio.muted = false
-                    }
+                    text: outputRow.modelData.description || outputRow.modelData.nickname || outputRow.modelData.name
+                    color: outputRow.current ? Theme.text : Theme.muted
+                    elide: Text.ElideRight
                 }
+            }
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: Pipewire.preferredDefaultAudioSink = outputRow.modelData
+            }
+        }
+    }
 
-                BarText {
-                    text: String(Math.round((popup.audio?.volume ?? 0) * 100)).padStart(3) + "%"
-                    color: Theme.text
-                }
+    // ---- Volume of the current output ----
+    VolumeRow {
+        Layout.fillWidth: true
+        audio: root.sink?.audio ?? null
+        icon: root.icon
+    }
+
+    // ---- Microphone ----
+    Header { text: "Microphone"; visible: root.source !== null }
+    VolumeRow {
+        Layout.fillWidth: true
+        visible: root.source !== null
+        audio: root.source?.audio ?? null
+        icon: root.source?.audio?.muted ? Theme.icons.microphoneOff : Theme.icons.microphone
+    }
+
+    // ---- Applications ----
+    Header { text: "Applications"; visible: root.appStreams.length > 0 }
+    Repeater {
+        model: root.appStreams
+        ColumnLayout {
+            id: appRow
+            required property var modelData
+            Layout.fillWidth: true
+            spacing: 2
+
+            BarText {
+                Layout.fillWidth: true
+                text: appRow.modelData.properties["application.name"] || appRow.modelData.description || appRow.modelData.name
+                color: Theme.text
+                font.pixelSize: Theme.smallFontSize
+                elide: Text.ElideRight
+            }
+            VolumeRow {
+                Layout.fillWidth: true
+                audio: appRow.modelData.audio
+                icon: appRow.modelData.audio?.muted ? Theme.icons.muted : Theme.icons.app
             }
         }
     }

@@ -20,7 +20,7 @@ My Arch Linux + Hyprland setup: configs, wallpapers and setup notes.
 | Path | Goes to | What |
 | --- | --- | --- |
 | `hypr/` | `~/.config/hypr` | Hyprland (`hyprland.lua`, Hyprland >= 0.57) and hyprpaper |
-| `quickshell/` | `~/.config/quickshell` | Status bar and workspace bar |
+| `quickshell/` | `~/.config/quickshell` | Status bar and workspace bar (`Services/` = data, `Components/` = shared pieces, `Theme/` = colours, font, icons) |
 | `nvim/` | `~/.config/nvim` | Neovim (lazy.nvim, Telescope, clangd) |
 | `kitty/` | `~/.config/kitty` | Kitty terminal |
 | `foot/` | `~/.config/foot` | Foot terminal (alternative to Kitty) |
@@ -28,6 +28,7 @@ My Arch Linux + Hyprland setup: configs, wallpapers and setup notes.
 | `Wallpapers/` | `~/Pictures/Wallpapers` | Wallpapers used by hyprpaper |
 | `scripts/` | | `sync_configs.sh`, `create_hotspot.sh` |
 | `notes/` | | Notes (Vim keys, local LLM in Neovim) |
+| `TODO.md` | | Ideas and open items |
 
 # Deploying the configs
 `scripts/sync_configs.sh` copies every folder above between the repo and this machine:
@@ -46,11 +47,14 @@ scripts/sync_configs.sh push quickshell   # only some folders
 `ALT` is the main modifier.
 | Keys / action | Does |
 | --- | --- |
-| `ALT + SHIFT + F` | Focus mode: hide both bars (press again to bring them back) |
+| `ALT + SHIFT + F` | Focus mode: hide both bars and turn on Do Not Disturb (press again to undo) |
 | `ALT + T` / `ALT + E` / `ALT + SPACE` | Terminal (Kitty) / file manager (Dolphin) / app launcher (Rofi) |
 | `ALT + 1..0`, `ALT + SHIFT + 1..0` | Go to workspace / move window to workspace |
 | Click a workspace in the bottom bar | Go to that workspace |
-| Click the audio icon | Volume slider (right click: mute, scroll: volume) |
+| Click the audio icon | Volume popup: output device, volume, microphone, per-app volume (right click: mute, scroll: volume) |
+| Click the RAM/CPU/GPU pill | System popup: uptime, CPU/GPU load and temperature, memory, network graph, disks |
+| Click the bell | Notification panel (right click: Do Not Disturb) |
+| Media controls (left of the bar) | Shown while something plays; click the title to open the player |
 | Click the network icon | `nmtui` (network settings) |
 
 # Prerequisites

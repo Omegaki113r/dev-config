@@ -3,54 +3,22 @@ import QtQuick.Effects
 import QtQuick.Layouts
 
 import Quickshell
-import Quickshell.Io
 import Quickshell.Hyprland
 import Quickshell.Services.Pipewire
 import Quickshell.Wayland
 
 import "../Components"
+import "../Services"
 import "../Theme"
 
+// Top bar. Left: logo, now playing. Centre: active window. Right: recording
+// indicator, network speed, system stats, disk warning, notifications, audio,
+// network, clock. System readings come from Services/SystemStats.qml.
 PanelWindow {
     id: bar
     required property ShellScreen in_screen
 
-    // Stats, refreshed every 2 s from /proc by the FileViews at the bottom
-    property int cpu_usage
-    property var last_cpu_total
-    property var last_cpu_idle
-    property int mem_usage
-    property string net_iface: ""      // interface carrying the default route
-    property bool net_wireless: false
-    property var lastRX
-    property var lastTX
-    property double lastNetTime
-    property double upload_speed       // MB/s
-    property double download_speed     // MB/s
-
     readonly property var audioSink: Pipewire.defaultAudioSink
-
-    // Always 9 characters ("530 KB/s", "12.3 MB/s", " 117 MB/s") so the pill keeps its width
-    function formatSpeed(mbPerSec) {
-        if (mbPerSec < 1) return (mbPerSec * 1024).toFixed(0).padStart(4) + " KB/s"
-        if (mbPerSec < 100) return mbPerSec.toFixed(1).padStart(4) + " MB/s"
-        return mbPerSec.toFixed(0).padStart(4) + " MB/s"
-    }
-
-    // Nerd Font glyphs, named as in the font
-    readonly property var icons: ({
-        upload: "",                       // fa-upload
-        download: "",                     // fa-download
-        memory: "",                       // fae-chip
-        cpu: "",                          // oct-cpu
-        hdmiAudio: "\u{F101E}",                 // md-cast_audio
-        jackAudio: "\u{F186C}",                 // md-audio_input_stereo_minijack
-        bluetoothAudio: "\u{F0970}",            // md-headphones_bluetooth
-        muted: "\u{F0581}",                     // md-volume_off
-        ethernet: "\u{F0201}",                  // md-ethernet_cable
-        wifi: "\u{F05A9}",                      // md-wifi
-        offline: "\u{F0202}",                   // md-ethernet_cable_off
-    })
 
     WlrLayershell.namespace: "status_bar_window"
     screen: in_screen
@@ -62,8 +30,11 @@ PanelWindow {
     implicitHeight: 40
     color: "transparent"
 
-    // Don't leave the volume popup floating when the bar hides (focus mode)
-    onVisibleChanged: if (!visible) volumePopup.visible = false
+    // Don't leave popups floating when the bar hides (focus mode)
+    onVisibleChanged: if (!visible) {
+        volumePopup.visible = false
+        systemPopup.visible = false
+    }
 
     // Keeps the default sink bound so its volume/mute are readable and writable
     PwObjectTracker { objects: [bar.audioSink] }
@@ -71,6 +42,15 @@ PanelWindow {
     SystemClock {
         id: clock
         precision: SystemClock.Minutes
+    }
+
+    // "78°" in orange/red, only when running warm (70 °C+) to save bar space;
+    // the system popup always shows the temperatures
+    component Temperature: BarText {
+        property int celsius: -1
+        visible: celsius >= 70
+        text: celsius + "°"
+        color: Theme.tempColor(celsius)
     }
 
     RowLayout {
@@ -126,6 +106,8 @@ PanelWindow {
                 }
             }
             Separator {}
+            MediaPill { id: mediaPill }
+            Separator { visible: mediaPill.visible }
         }
 
         // Pushes the right group to the edge. The window title is not in this
@@ -136,34 +118,75 @@ PanelWindow {
             id: rightGroup
             spacing: 10
 
+            // Only while an app records the microphone, screen or camera
+            Separator { visible: privacyPill.visible }
+            PrivacyPill { id: privacyPill }
+
             Separator {}
-            // Network speed (the font is monospaced, so fixed-length text = fixed width)
+            // Network speed per second, compact ("530K", "1.2M"); the font is
+            // monospaced, so fixed-length text keeps the pill's width
             Pill {
-                BarText { text: bar.icons.upload }
-                BarText { text: bar.formatSpeed(bar.upload_speed) }
+                BarText { text: Theme.icons.upload }
+                BarText { text: SystemStats.formatSpeedShort(SystemStats.uploadSpeed) }
                 Separator { color: Theme.accent }
-                BarText { text: bar.icons.download }
-                BarText { text: bar.formatSpeed(bar.download_speed) }
+                BarText { text: Theme.icons.download }
+                BarText { text: SystemStats.formatSpeedShort(SystemStats.downloadSpeed) }
             }
             Separator {}
+            // Memory, CPU and GPU, with temperatures. Click: system popup.
             Pill {
-                BarText { text: bar.icons.memory }
-                BarText { text: String(bar.mem_usage).padStart(3) + "%" }
+                id: statsPill
+                interactive: true
+                onClicked: systemPopup.visible = !systemPopup.visible
+
+                BarText { text: Theme.icons.memory }
+                BarText {
+                    text: String(SystemStats.memUsage).padStart(3) + "%"
+                    color: Theme.usageColor(SystemStats.memUsage)
+                }
                 Separator { color: Theme.accent }
-                BarText { text: bar.icons.cpu }
-                BarText { text: String(bar.cpu_usage).padStart(3) + "%" }
+                BarText { text: Theme.icons.cpu }
+                BarText { text: String(SystemStats.cpuUsage).padStart(3) + "%" }
+                Temperature { celsius: SystemStats.cpuTemp }
+                Separator { color: Theme.accent; visible: SystemStats.gpuUsage >= 0 }
+                BarText { text: Theme.icons.gpu; visible: SystemStats.gpuUsage >= 0 }
+                BarText {
+                    visible: SystemStats.gpuUsage >= 0
+                    text: String(SystemStats.gpuUsage).padStart(3) + "%"
+                }
+                Temperature { celsius: SystemStats.gpuTemp }
             }
+            // Only when / or /home is 85% full or more. Click: system popup.
+            Separator { visible: diskPill.visible }
+            Pill {
+                id: diskPill
+                visible: SystemStats.fullDisks.length > 0
+                interactive: true
+                onClicked: systemPopup.visible = !systemPopup.visible
+
+                BarText { text: Theme.icons.disk; color: Theme.usageColor(SystemStats.fullDisks[0]?.percent ?? 0) }
+                Repeater {
+                    model: SystemStats.fullDisks
+                    BarText {
+                        required property var modelData
+                        text: modelData.mount + " " + modelData.percent + "%"
+                        color: Theme.usageColor(modelData.percent)
+                    }
+                }
+            }
+            Separator {}
+            NotificationPill {}
             Separator {}
             // Default audio output. Icon shows the kind of output (or muted).
-            // Left click: volume slider popup. Right/middle click: mute. Scroll: volume.
+            // Left click: volume popup. Right/middle click: mute. Scroll: volume.
             Pill {
                 id: audioPill
                 readonly property var audio: bar.audioSink?.audio ?? null
                 readonly property string sinkName: bar.audioSink?.name ?? ""
-                readonly property string icon: audio?.muted ? bar.icons.muted
-                    : sinkName.startsWith("bluez") ? bar.icons.bluetoothAudio
-                    : sinkName.includes("hdmi") ? bar.icons.hdmiAudio
-                    : bar.icons.jackAudio
+                readonly property string icon: audio?.muted ? Theme.icons.muted
+                    : sinkName.startsWith("bluez") ? Theme.icons.bluetoothAudio
+                    : sinkName.includes("hdmi") ? Theme.icons.hdmiAudio
+                    : Theme.icons.jackAudio
 
                 interactive: audio !== null
                 onClicked: mouse => {
@@ -188,9 +211,9 @@ PanelWindow {
                 onClicked: Quickshell.execDetached(["kitty", "-e", "nmtui"])
 
                 BarText {
-                    text: bar.net_iface === "" ? bar.icons.offline
-                        : bar.net_wireless ? bar.icons.wifi
-                        : bar.icons.ethernet
+                    text: SystemStats.netIface === "" ? Theme.icons.offline
+                        : SystemStats.netWireless ? Theme.icons.wifi
+                        : Theme.icons.ethernet
                 }
             }
             Separator {}
@@ -252,105 +275,13 @@ PanelWindow {
     VolumePopup {
         id: volumePopup
         anchorItem: audioPill
-        sink: bar.audioSink
         icon: audioPill.icon
         anchorHovered: audioPill.hovered
     }
 
-    // ---- Stats: read /proc directly every 2 s (no shell processes) ----
-
-    FileView {
-        id: statFile
-        path: "/proc/stat"
-        onLoaded: {
-            var p = text().split("\n")[0].trim().split(/\s+/)
-            var idle = parseInt(p[4]) + parseInt(p[5])
-            var total = p.slice(1, 8).reduce((a, b) => a + parseInt(b), 0)
-            if (bar.last_cpu_total > 0 && total > bar.last_cpu_total) {
-                bar.cpu_usage = Math.round(100 * (1 - (idle - bar.last_cpu_idle) / (total - bar.last_cpu_total)))
-            }
-            bar.last_cpu_total = total
-            bar.last_cpu_idle = idle
-        }
-    }
-
-    FileView {
-        id: memFile
-        path: "/proc/meminfo"
-        onLoaded: {
-            var total = parseInt(text().match(/^MemTotal:\s+(\d+)/m)?.[1] ?? "0")
-            var available = parseInt(text().match(/^MemAvailable:\s+(\d+)/m)?.[1] ?? "0")
-            if (total > 0) bar.mem_usage = Math.round(100 * (total - available) / total)
-        }
-    }
-
-    // Default route = the line with destination 00000000; lowest metric wins.
-    FileView {
-        id: routeFile
-        path: "/proc/net/route"
-        onLoaded: {
-            var best = "", bestMetric = Infinity
-            for (var line of text().split("\n").slice(1)) {
-                var f = line.trim().split(/\s+/)
-                if (f.length > 6 && f[1] === "00000000" && parseInt(f[6]) < bestMetric) {
-                    best = f[0]
-                    bestMetric = parseInt(f[6])
-                }
-            }
-            if (best !== bar.net_iface) bar.lastRX = undefined   // counters restart
-            bar.net_iface = best
-            wirelessFile.reload()
-        }
-    }
-
-    // Lists wireless interfaces (absent if the machine has none)
-    FileView {
-        id: wirelessFile
-        path: "/proc/net/wireless"
-        printErrors: false
-        onLoaded: bar.net_wireless = bar.net_iface !== ""
-            && text().split("\n").some(l => l.trim().startsWith(bar.net_iface + ":"))
-        onLoadFailed: bar.net_wireless = false
-    }
-
-    FileView {
-        id: netDevFile
-        path: "/proc/net/dev"
-        onLoaded: {
-            if (bar.net_iface === "") {
-                bar.upload_speed = 0
-                bar.download_speed = 0
-                return
-            }
-            var line = text().split("\n").find(l => l.trim().startsWith(bar.net_iface + ":"))
-            if (!line) return
-            var parts = line.replace(":", " ").trim().split(/\s+/)
-            var rx = parseInt(parts[1]) || 0   // received bytes
-            var tx = parseInt(parts[9]) || 0   // transmitted bytes
-            var now = Date.now()
-
-            if (bar.lastRX !== undefined && now > bar.lastNetTime) {
-                // Divide by the real time between samples, so this is per second
-                var seconds = (now - bar.lastNetTime) / 1000
-                bar.download_speed = Math.max(0, rx - bar.lastRX) / seconds / (1024 * 1024)
-                bar.upload_speed   = Math.max(0, tx - bar.lastTX) / seconds / (1024 * 1024)
-            }
-            bar.lastRX = rx
-            bar.lastTX = tx
-            bar.lastNetTime = now
-        }
-    }
-
-    Timer {
-        interval: 2000
-        running: true
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: {
-            statFile.reload()
-            memFile.reload()
-            routeFile.reload()
-            netDevFile.reload()
-        }
+    SystemPopup {
+        id: systemPopup
+        anchorItem: statsPill
+        anchorHovered: statsPill.hovered || diskPill.hovered
     }
 }
