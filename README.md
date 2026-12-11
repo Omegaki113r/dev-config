@@ -68,8 +68,8 @@ blurred wallpaper, clock, logo, password. Packages: `sudo pacman -S greetd hypri
 
 **Lock screen** (`quickshell/Lock/Lock.qml`, part of the normal quickshell config)
 - Locks only when asked: `SUPER + L` (or `qs ipc call lock lock`). Automatic locking
-  (idle, before sleep) is off; `hypr/hypridle.conf` says how to turn it on. The
-  screen turns off after 15 minutes idle, without locking.
+  (idle, before sleep) and turning the screen off when idle are both off;
+  `hypr/hypridle.conf` says how to turn them on.
 - The password is checked like a console login: 3 wrong passwords within
   15 minutes lock the account for 10 minutes (Arch's `pam_faillock` default).
 - **If quickshell crashes while locked** you see a red "lock screen died" screen, and
