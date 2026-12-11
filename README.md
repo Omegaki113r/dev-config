@@ -6,6 +6,7 @@ My Arch Linux + Hyprland setup: configs, wallpapers and setup notes.
 - [Repository layout](#repository-layout)
 - [Deploying the configs](#deploying-the-configs)
 - [Desktop shortcuts](#desktop-shortcuts)
+- [Lock screen and login screen](#lock-screen-and-login-screen)
 - [Prerequisites](#prerequisites)
 - [Setup](#setup)
 - [Authenticate with GitHub](#authenticate-with-github)
@@ -19,14 +20,15 @@ My Arch Linux + Hyprland setup: configs, wallpapers and setup notes.
 # Repository layout
 | Path | Goes to | What |
 | --- | --- | --- |
-| `hypr/` | `~/.config/hypr` | Hyprland (`hyprland.lua`, Hyprland >= 0.57) and hyprpaper |
+| `hypr/` | `~/.config/hypr` | Hyprland (`hyprland.lua`, Hyprland >= 0.57), hyprpaper and hypridle |
 | `quickshell/` | `~/.config/quickshell` | Status bar and workspace bar (`Services/` = data, `Components/` = shared pieces, `Theme/` = colours, font, icons) |
 | `nvim/` | `~/.config/nvim` | Neovim (lazy.nvim, Telescope, clangd) |
 | `kitty/` | `~/.config/kitty` | Kitty terminal |
 | `foot/` | `~/.config/foot` | Foot terminal (alternative to Kitty) |
 | `tmux/` | `~/.config/tmux` | Tmux |
 | `Wallpapers/` | `~/Pictures/Wallpapers` | Wallpapers used by hyprpaper |
-| `scripts/` | | `sync_configs.sh`, `create_hotspot.sh` |
+| `greeter/` | `/etc/greetd/greeter` | Login screen for greetd (installed by `scripts/install_greeter.sh`, not by `sync_configs.sh`) |
+| `scripts/` | | `sync_configs.sh`, `install_greeter.sh`, `create_hotspot.sh` |
 | `notes/` | | Notes (Vim keys, local LLM in Neovim) |
 | `TODO.md` | | Ideas and open items |
 
@@ -47,6 +49,7 @@ scripts/sync_configs.sh push quickshell   # only some folders
 `ALT` is the main modifier.
 | Keys / action | Does |
 | --- | --- |
+| `SUPER + L` | Lock the screen |
 | `ALT + SHIFT + F` | Focus mode: hide both bars and turn on Do Not Disturb (press again to undo) |
 | `ALT + T` / `ALT + E` / `ALT + SPACE` | Terminal (Kitty) / file manager (Dolphin) / app launcher (Rofi) |
 | `ALT + 1..0`, `ALT + SHIFT + 1..0` | Go to workspace / move window to workspace |
@@ -58,6 +61,36 @@ scripts/sync_configs.sh push quickshell   # only some folders
 | Click the bell | Notification panel (right click: Do Not Disturb) |
 | Media controls (left of the bar) | Shown while something plays; click the title to open the player |
 | Click the network icon | `nmtui` (network settings) |
+
+# Lock screen and login screen
+Both are written in Quickshell and share one look (`quickshell/Components/AuthScreen.qml`):
+blurred wallpaper, clock, logo, password. Packages: `sudo pacman -S greetd hypridle`.
+
+**Lock screen** (`quickshell/Lock/Lock.qml`, part of the normal quickshell config)
+- `SUPER + L` locks; so do 10 minutes idle and going to sleep (`hypr/hypridle.conf`).
+  The screen turns off after 15 minutes idle.
+- The password is checked like a console login: 3 wrong passwords within
+  15 minutes lock the account for 10 minutes (Arch's `pam_faillock` default).
+- **If quickshell crashes while locked** you see a red "lock screen died" screen, and
+  everything stays hidden. Press `Ctrl+Alt+F2`, log in, and run:
+  ```
+  hyprctl --instance 0 dispatch 'hl.dsp.exec_cmd("quickshell")'
+  ```
+  then go back with `Ctrl+Alt+F1`: the new quickshell locks again at once
+  and your password unlocks.
+
+**Login screen** (`greeter/`, run by [greetd](https://git.sr.ht/~kennylevinsen/greetd))
+- Install or update it (needs sudo; takes effect at the next boot):
+  ```
+  scripts/install_greeter.sh
+  ```
+  It copies `greeter/` (with the theme, components, logo and wallpaper it shares
+  with `quickshell/`) to `/etc/greetd/greeter`, because the login screen runs as
+  the `greeter` user, which cannot read your home folder. Run it again after
+  changing any of those files.
+- After a correct password it starts `start-hyprland`, the same as typing it on a console.
+- **If it breaks:** `Ctrl+Alt+F2` still gives the plain console login. From there,
+  `scripts/install_greeter.sh --uninstall` turns greetd off again (then reboot).
 
 # Prerequisites
 - Minimal setup of Linux

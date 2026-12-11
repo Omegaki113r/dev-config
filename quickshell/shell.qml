@@ -5,6 +5,7 @@ import Quickshell.Io
 
 import Quickshell.Hyprland
 
+import "Lock"
 import "Services"
 import "StatusBar"
 import "Workspaces"
@@ -42,6 +43,11 @@ ShellRoot {
         function on(): void { root.focusMode = true }
         function off(): void { root.focusMode = false }
         function status(): bool { return root.focusMode }
+    }
+
+    // Lock screen (SUPER+L, `qs ipc call lock lock`, hypridle)
+    Lock {
+        mainScreen: root.mainScreen
     }
 
     StatusBar {

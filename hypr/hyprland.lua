@@ -60,6 +60,7 @@ local menu        = "rofi"
 hl.on("hyprland.start", function()
     hl.exec_cmd("hyprpaper")
     hl.exec_cmd("quickshell")
+    hl.exec_cmd("hypridle")     -- lock when idle / before suspend (hypridle.conf)
 end)
 
 
@@ -328,6 +329,20 @@ hl.device({
 
 
 ---------------------
+---- LOCK SCREEN ----
+---------------------
+
+hl.config({
+    misc = {
+        -- If the lock screen (quickshell) crashes, the screen stays locked
+        -- (red screen). This lets a restarted quickshell take the lock over
+        -- and unlock; see "Lock screen" in the README.
+        allow_session_lock_restore = true,
+    },
+})
+
+
+---------------------
 ---- KEYBINDINGS ----
 ---------------------
 
@@ -344,6 +359,8 @@ hl.bind(mainMod .. " + P",     hl.dsp.window.pseudo())
 -- Focus mode: hide/show both quickshell bars (same keys turn it off again).
 -- Not plain ALT+F: that is "forward word" in terminals/readline.
 hl.bind(mainMod .. " + SHIFT + F", hl.dsp.exec_cmd("qs ipc call focus toggle"))
+-- Lock screen (quickshell/Lock/Lock.qml)
+hl.bind("SUPER + L", hl.dsp.exec_cmd("qs ipc call lock lock"))
 -- Own workspace: move the window off home to an empty workspace where it fills
 -- the space between the bars; again to bring it back (see FULLSCREEN WORKSPACES).
 hl.bind(mainMod .. " + RETURN", toggle_own_workspace)

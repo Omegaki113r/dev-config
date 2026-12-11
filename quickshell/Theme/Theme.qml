@@ -60,5 +60,7 @@ Singleton {
         check: "\u{F012C}",                     // md-check
         app: "\u{F08C6}",                       // md-application
         home: "\u{F02DC}",                      // md-home
+        lock: "\u{F033E}",                      // md-lock
+        account: "\u{F0004}",                   // md-account
     })
 }

@@ -1,0 +1,11 @@
+# greetd (the login manager). scripts/install_greeter.sh installs this as
+# /etc/greetd/config.toml. greetd shows the login screen on the first console
+# (Ctrl+Alt+F1); the other consoles keep the plain text login as a way back in.
+
+[terminal]
+vt = 1
+
+[default_session]
+# The login screen: a small Hyprland that only runs greeter/shell.qml
+command = "start-hyprland -- -c /etc/greetd/greeter/hyprland.lua"
+user = "greeter"

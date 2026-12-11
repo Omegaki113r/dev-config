@@ -7,8 +7,8 @@
       not a percentage. Show an icon only when it is low.
 - [ ] **Hyprland state hints**: small icons when the "magic" scratchpad workspace is open,
       when a window is fullscreen, and that focus mode is on.
-- [ ] **Power menu**: click the logo for logout / suspend / reboot / shut down.
-      "Lock" needs `hyprlock` (not installed).
+- [ ] **Power menu**: click the logo for lock / logout / suspend / reboot / shut down.
+      Lock is `qs ipc call lock lock`; the same buttons could go on the login screen.
 - [ ] **Pending updates count**: needs `pacman-contrib` (`checkupdates`); click runs
       the system update in a terminal.
 - [ ] **Screenshot button** (needs `grim` + `slurp`), **colour picker** (`hyprpicker`),
