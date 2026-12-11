@@ -12,6 +12,7 @@ vim.api.nvim_create_autocmd('LspAttach', {
     group = vim.api.nvim_create_augroup('telescope-lsp-attach', { clear = true }),
     callback = function(event)
         local buf = event.buf
+        local builtin = require('telescope.builtin')
 
         -- Find references for the word under your cursor.
         vim.keymap.set('n', 'grr', builtin.lsp_references, { buffer = buf, desc = '[G]oto [R]eferences' })
