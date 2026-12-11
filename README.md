@@ -50,7 +50,8 @@ scripts/sync_configs.sh push quickshell   # only some folders
 | `ALT + SHIFT + F` | Focus mode: hide both bars and turn on Do Not Disturb (press again to undo) |
 | `ALT + T` / `ALT + E` / `ALT + SPACE` | Terminal (Kitty) / file manager (Dolphin) / app launcher (Rofi) |
 | `ALT + 1..0`, `ALT + SHIFT + 1..0` | Go to workspace / move window to workspace |
-| Fullscreen an app (F11, fullscreen video) | It moves from home (workspace 1, the house) to the first empty workspace from 2 up (11, 12, ... are added when 2-10 are taken); leaving fullscreen sends it back home |
+| `ALT + RETURN` | Give the window its own workspace: it leaves home (workspace 1, the house, which tiles) for the first empty workspace from 2 up (11, 12, ... are added when 2-10 are taken) and fills the space between the bars; press again to bring it home. Workspaces 2+ never tile |
+| Fullscreen in an app (F11, fullscreen video) | Same as `ALT + RETURN` on home, but the app stays in its own fullscreen mode; the bars stay visible |
 | Click a workspace in the bottom bar | Go to that workspace |
 | Click the audio icon | Volume popup: output device, volume, microphone, per-app volume (right click: mute, scroll: volume) |
 | Click the RAM/CPU/GPU pill | System popup: uptime, CPU/GPU load and temperature, memory, network graph, disks |

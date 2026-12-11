@@ -180,16 +180,20 @@ hl.workspace_rule({ workspace = "r[7-10]", monitor = "DP-2" })
 ---- FULLSCREEN WORKSPACES ----
 -------------------------------
 
--- Workspace 1 is "home" and tiles normally. Every fullscreen app gets a
--- workspace of its own from 2 upwards:
---  - going fullscreen on home moves the window to the first empty workspace
---    (2, 3, ... 10, then 11, 12, ... as needed) and the view follows it
---  - leaving fullscreen on workspace 2+ sends the window back home
--- Only real fullscreen (F11, fullscreen video) counts, not "maximized".
+-- Workspace 1 is "home" and tiles. Workspaces 2 and up never tile: their window
+-- fills all the space between the top and bottom bars (monocle layout).
+--  - ALT+RETURN on home moves the focused window to the first empty workspace
+--    (2, 3, ... 10, then 11, 12, ... as needed) and the view follows it;
+--    ALT+RETURN on workspace 2+ sends the window back home
+--  - an app going fullscreen by itself (F11, fullscreen video) on home also gets
+--    its own workspace, but keeps the bars: the app hides its own toolbars
+--    ("fake" fullscreen) while the window stays between the bars. Leaving
+--    fullscreen in the app keeps it on its workspace; ALT+RETURN takes it home
 -- The quickshell workspace bar shows home as a house and lists 11+ when they exist.
 local HOME_WORKSPACE = 1
-local FULLSCREEN = 2            -- window.fullscreen: 0 = none, 1 = maximized, 2 = fullscreen
 local pendingChecks = {}        -- address -> timer (kept referenced until it fires)
+
+hl.workspace_rule({ workspace = "r[2-99]", layout = "monocle" })
 
 local function first_free_workspace()
     local used = {}
@@ -201,25 +205,71 @@ local function first_free_workspace()
     return id
 end
 
-local function place_window(address)
-    pendingChecks[address] = nil
+local function set_app_fullscreen(address, on)
+    hl.dispatch(hl.dsp.window.fullscreen_state({ internal = 0, client = on and 2 or 0, window = "address:" .. address }))
+end
+
+-- Moving a window clears the app's fullscreen flag without telling the app,
+-- which then ignores its own fullscreen key. So: an app in (fake) fullscreen
+-- leaves fullscreen before it goes home, and is put back into it elsewhere.
+local function move_window(address, workspace)
     local window = hl.get_window("address:" .. address)
+    if not window then return end
+    local appFullscreen = window.fullscreen_client == 2
+    if appFullscreen and workspace == HOME_WORKSPACE then set_app_fullscreen(address, false) end
+    hl.dispatch(hl.dsp.window.move({ workspace = workspace, window = "address:" .. address }))
+    if appFullscreen and workspace ~= HOME_WORKSPACE then set_app_fullscreen(address, true) end
+end
+
+-- ALT+SHIFT+number
+local function move_active_window(workspace)
+    local window = hl.get_active_window()
+    if window then move_window(window.address, workspace) end
+end
+
+-- ALT+RETURN: home -> own workspace, own workspace -> home.
+local function toggle_own_workspace()
+    local window = hl.get_active_window()
     if not window or not window.workspace or window.workspace.special then return end
-    local ws = window.workspace.id
-    if window.fullscreen == FULLSCREEN and ws == HOME_WORKSPACE then
-        hl.dispatch(hl.dsp.window.move({ workspace = first_free_workspace(), window = "address:" .. address }))
-    elseif window.fullscreen == 0 and ws > HOME_WORKSPACE then
-        hl.dispatch(hl.dsp.window.move({ workspace = HOME_WORKSPACE, window = "address:" .. address }))
+    if window.workspace.id == HOME_WORKSPACE then
+        move_window(window.address, first_free_workspace())
+    else
+        move_window(window.address, HOME_WORKSPACE)
     end
 end
 
-hl.on("window.fullscreen", function(window)
-    if not window then return end
+-- An app wants fullscreen. Two ways this shows up:
+--  - window.fullscreen == 2: Hyprland made it really fullscreen (over the bars)
+--  - fullscreen_client == 2 on home: only the app's flag changed. That happens
+--    once fullscreen_state below has been used on a window: Hyprland stops
+--    syncing the two, and fires window.update_rules instead of window.fullscreen
+local function wants_fullscreen(window)
+    if not window or not window.workspace or window.workspace.special then return false end
+    return window.fullscreen == 2
+        or (window.fullscreen_client == 2 and window.workspace.id == HOME_WORKSPACE)
+end
+
+local function handle_app_fullscreen(address)
+    pendingChecks[address] = nil
+    local window = hl.get_window("address:" .. address)
+    if not wants_fullscreen(window) then return end
+    -- Fake fullscreen: the app stays fullscreen, the window stays between the bars.
+    -- (Set after the move: moving clears the app's flag.)
+    if window.workspace.id == HOME_WORKSPACE then
+        hl.dispatch(hl.dsp.window.move({ workspace = first_free_workspace(), window = "address:" .. address }))
+    end
+    set_app_fullscreen(address, true)
+end
+
+local function on_window_changed(window)
+    if not wants_fullscreen(window) then return end
     local address = window.address
-    -- Decide a moment later: moving a fullscreen window between workspaces
-    -- briefly reports it as not fullscreen, which must not send it home.
-    pendingChecks[address] = hl.timer(function() place_window(address) end, { timeout = 150, type = "oneshot" })
-end)
+    -- Act just after the event, not inside it.
+    pendingChecks[address] = hl.timer(function() handle_app_fullscreen(address) end, { timeout = 50, type = "oneshot" })
+end
+
+hl.on("window.fullscreen", on_window_changed)
+hl.on("window.update_rules", on_window_changed)
 
 -- "Smart gaps" / "No gaps when only" -- uncomment all if you wish to use that.
 -- hl.workspace_rule({ workspace = "w[tv1]", gaps_out = 0, gaps_in = 0 })
@@ -294,6 +344,9 @@ hl.bind(mainMod .. " + P",     hl.dsp.window.pseudo())
 -- Focus mode: hide/show both quickshell bars (same keys turn it off again).
 -- Not plain ALT+F: that is "forward word" in terminals/readline.
 hl.bind(mainMod .. " + SHIFT + F", hl.dsp.exec_cmd("qs ipc call focus toggle"))
+-- Own workspace: move the window off home to an empty workspace where it fills
+-- the space between the bars; again to bring it back (see FULLSCREEN WORKSPACES).
+hl.bind(mainMod .. " + RETURN", toggle_own_workspace)
 -- hl.bind(mainMod .. " + J",  hl.dsp.layout("togglesplit")) -- dwindle only
 
 -- Move focus with mainMod + arrow keys
@@ -307,7 +360,7 @@ hl.bind(mainMod .. " + down",  hl.dsp.focus({ direction = "down" }))
 for i = 1, 10 do
     local key = i % 10 -- 10 maps to key 0
     hl.bind(mainMod .. " + " .. key,         hl.dsp.focus({ workspace = i }))
-    hl.bind(mainMod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i }))
+    hl.bind(mainMod .. " + SHIFT + " .. key, function() move_active_window(i) end)
 end
 
 -- Special workspace (scratchpad)
