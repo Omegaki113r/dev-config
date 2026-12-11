@@ -67,8 +67,9 @@ Both are written in Quickshell and share one look (`quickshell/Components/AuthSc
 blurred wallpaper, clock, logo, password. Packages: `sudo pacman -S greetd hypridle`.
 
 **Lock screen** (`quickshell/Lock/Lock.qml`, part of the normal quickshell config)
-- `SUPER + L` locks; so do 10 minutes idle and going to sleep (`hypr/hypridle.conf`).
-  The screen turns off after 15 minutes idle.
+- Locks only when asked: `SUPER + L` (or `qs ipc call lock lock`). Automatic locking
+  (idle, before sleep) is off; `hypr/hypridle.conf` says how to turn it on. The
+  screen turns off after 15 minutes idle, without locking.
 - The password is checked like a console login: 3 wrong passwords within
   15 minutes lock the account for 10 minutes (Arch's `pam_faillock` default).
 - **If quickshell crashes while locked** you see a red "lock screen died" screen, and

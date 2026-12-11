@@ -60,7 +60,7 @@ local menu        = "rofi"
 hl.on("hyprland.start", function()
     hl.exec_cmd("hyprpaper")
     hl.exec_cmd("quickshell")
-    hl.exec_cmd("hypridle")     -- lock when idle / before suspend (hypridle.conf)
+    hl.exec_cmd("hypridle")     -- screen off when idle (hypridle.conf); no auto-lock
 end)
 
 

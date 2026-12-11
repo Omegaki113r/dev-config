@@ -9,8 +9,8 @@ import "../Components"
 import "../Theme"
 
 // Lock screen: covers every screen until your password is typed.
-//  - Lock with SUPER+L (hypr/hyprland.lua) or `qs ipc call lock lock`;
-//    hypridle locks after 10 minutes idle and before suspend (hypr/hypridle.conf)
+//  - Locks only when asked: SUPER+L (hypr/hyprland.lua), `qs ipc call lock lock`
+//    or `loginctl lock-session` (hypr/hypridle.conf; automatic locking is off)
 //  - The password is checked through PAM like a console login ("login"), so
 //    3 wrong passwords within 15 minutes lock the account for 10 minutes
 //  - Uses the Wayland session-lock protocol: if quickshell dies while locked,
