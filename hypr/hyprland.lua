@@ -330,8 +330,11 @@ hl.window_rule({
 ---- LAYER RULES ----
 ---------------------
 
+-- Both quickshell bars. ignore_alpha keeps blur off their fully transparent
+-- background, so only the area behind the pills is blurred (not a full-width strip).
 hl.layer_rule({
-    name  = "quickshell_blur",
-    match = { namespace = "workspace_bar_window" },
-    blur  = true,
+    name         = "quickshell_blur",
+    match        = { namespace = "^(status_bar_window|workspace_bar_window)$" },
+    blur         = true,
+    ignore_alpha = 0.1,
 })
