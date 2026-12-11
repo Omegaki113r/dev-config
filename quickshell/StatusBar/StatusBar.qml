@@ -62,6 +62,9 @@ PanelWindow {
     implicitHeight: 40
     color: "transparent"
 
+    // Don't leave the volume popup floating when the bar hides (focus mode)
+    onVisibleChanged: if (!visible) volumePopup.visible = false
+
     // Keeps the default sink bound so its volume/mute are readable and writable
     PwObjectTracker { objects: [bar.audioSink] }
 

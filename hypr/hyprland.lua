@@ -245,6 +245,9 @@ hl.bind(mainMod .. " + E",     hl.dsp.exec_cmd(fileManager))
 hl.bind(mainMod .. " + V",     hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mainMod .. " + SPACE", hl.dsp.exec_cmd("pkill " .. menu .. "; " .. menu .. " -show drun"))
 hl.bind(mainMod .. " + P",     hl.dsp.window.pseudo())
+-- Focus mode: hide/show both quickshell bars (same keys turn it off again).
+-- Not plain ALT+F: that is "forward word" in terminals/readline.
+hl.bind(mainMod .. " + SHIFT + F", hl.dsp.exec_cmd("qs ipc call focus toggle"))
 -- hl.bind(mainMod .. " + J",  hl.dsp.layout("togglesplit")) -- dwindle only
 
 -- Move focus with mainMod + arrow keys
