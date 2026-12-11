@@ -16,6 +16,7 @@ Item {
 
     readonly property real clamped: Math.max(0, Math.min(1, value))
     readonly property bool active: area.containsMouse || area.pressed
+    readonly property alias pressed: area.pressed
 
     implicitWidth: 160
     implicitHeight: 20

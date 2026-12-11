@@ -254,14 +254,7 @@ PanelWindow {
         anchorItem: audioPill
         sink: bar.audioSink
         icon: audioPill.icon
-    }
-
-    // Close the popup when clicking anywhere outside it. The bar is included so
-    // a click on the audio pill toggles the popup instead of closing+reopening.
-    HyprlandFocusGrab {
-        windows: [volumePopup, bar]
-        active: volumePopup.visible
-        onCleared: volumePopup.visible = false
+        anchorHovered: audioPill.hovered
     }
 
     // ---- Stats: read /proc directly every 2 s (no shell processes) ----

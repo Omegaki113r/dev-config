@@ -7,15 +7,17 @@ import "../Components"
 import "../Theme"
 
 // Drop-down under the audio pill: output device name, mute button, volume
-// slider and percentage. Closes on Esc; click-outside closing is done by the
-// HyprlandFocusGrab next to it in StatusBar.qml (grabFocus only works when the
-// popup is opened by real pointer input, and is not needed on Hyprland).
+// slider and percentage. Stays open while the pointer is over the pill or the
+// popup (or a drag is in progress) and closes shortly after it leaves.
+// (No click-outside focus grab: with one, the first press inside the popup
+// counted as "outside" and closed it, so the slider could not be dragged.)
 PopupWindow {
     id: popup
 
     required property Item anchorItem
     required property var sink          // PwNode (default audio sink), may be null
     required property string icon       // current output icon from the bar
+    property bool anchorHovered: false   // pointer is over the audio pill
     readonly property var audio: sink?.audio ?? null
 
     anchor.item: anchorItem
@@ -29,11 +31,20 @@ PopupWindow {
 
     onVisibleChanged: if (visible) openAnimation.restart()
 
+    Timer {
+        interval: 700
+        running: popup.visible && !hover.hovered && !popup.anchorHovered && !slider.pressed
+        onTriggered: popup.visible = false
+    }
+
     ParallelAnimation {
         id: openAnimation
         NumberAnimation { target: card; property: "opacity"; from: 0; to: 1; duration: 140 }
         NumberAnimation { target: card; property: "y"; from: 0; to: popup.gap; duration: 180; easing.type: Easing.OutCubic }
     }
+
+    // Whole popup area, including the gap under the bar, counts as "inside"
+    HoverHandler { id: hover }
 
     Rectangle {
         id: card
@@ -44,9 +55,6 @@ PopupWindow {
         color: Theme.surface
         border.width: 1
         border.color: Theme.border
-
-        focus: true
-        Keys.onEscapePressed: popup.visible = false
 
         ColumnLayout {
             id: content
@@ -79,6 +87,7 @@ PopupWindow {
                 }
 
                 BarSlider {
+                    id: slider
                     Layout.fillWidth: true
                     value: popup.audio?.volume ?? 0
                     dimmed: popup.audio?.muted ?? false

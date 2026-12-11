@@ -14,6 +14,8 @@ Rectangle {
     property int padding: 10
     property bool interactive: false
 
+    readonly property alias hovered: hover.hovered
+
     signal clicked(var mouse)
     signal wheel(var wheel)
 
@@ -27,6 +29,8 @@ Rectangle {
         anchors.centerIn: parent
         spacing: 6
     }
+
+    HoverHandler { id: hover }
 
     MouseArea {
         anchors.fill: parent
