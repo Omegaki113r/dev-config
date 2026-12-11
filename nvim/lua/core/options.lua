@@ -77,8 +77,3 @@ vim.diagnostic.config {
         end,
     },
 }
-
-
-
-
-
